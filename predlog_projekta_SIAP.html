@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8">
+  <title>Predlog projekta iz SIAP-a — Mirror App</title>
+  <style>
+    @page { size: A4; margin: 2.5cm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12pt;
+      line-height: 1.7;
+      color: #111;
+      max-width: 21cm;
+      margin: 0 auto;
+      padding: 2.5cm;
+    }
+    h1 {
+      font-size: 15pt;
+      text-align: center;
+      margin-bottom: 0.5cm;
+    }
+    h2 {
+      font-size: 13pt;
+      margin-top: 0.7cm;
+      margin-bottom: 0.2cm;
+    }
+    p {
+      margin-bottom: 0.35cm;
+      text-align: justify;
+    }
+    ul {
+      margin-left: 1.2cm;
+      margin-bottom: 0.35cm;
+    }
+    li { margin-bottom: 0.1cm; }
+    .ref {
+      margin-left: 1.2cm;
+      margin-bottom: 0.4cm;
+      text-align: justify;
+    }
+    .ref p { margin-bottom: 0.1cm; }
+    @media print {
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Predlog projekta iz SIAP-a</h1>
+
+<p>
+Ovaj dokument sadrži kratak opis teme i definiciju projekta, kao i motivaciju za odabranu temu.
+Takođe, naveden je i softver koji će biti korišćen za izradu projekta.
+</p>
+
+<p>
+Tema projekta je sistem za analizu neverbalnog ponašanja i psiholoških stanja učesnika tokom
+video komunikacije, primenom računarskog vida i velikih jezičkih modela. Video komunikacija
+postaje sve zastupljenija u poslovnom i obrazovnom okruženju, međutim alati koji se koriste
+ne pružaju nikakvu povratnu informaciju o neverbalnim signalima koji su izuzetno važni u
+komunikaciji. Istraživanja pokazuju da više od 50% informacija u razgovoru prenosi upravo
+neverbalna komponenta — gestovi, izraz lica, položaj tela i smer pogleda. Ovaj projekat
+ima za cilj da te signale automatski detektuje, klasifikuje i interpretira u kontekstu
+psihološke analize razgovora.
+</p>
+
+<h2>Definicija projekta</h2>
+
+<p>
+Projekat podrazumeva izgradnju sistema koji u realnom vremenu prati video signal sa kamere
+i audio signal mikrofona tokom video poziva, vrši detekciju i klasifikaciju neverbalnih signala
+(gestovi ruku, položaj tela, izraz lica, smer pogleda), transkribuje govor učesnika i na osnovu
+kombinacije tih podataka generiše psihološke uvide o sagovorniku.
+</p>
+
+<p>
+Ideja projekta je da sistem detektuje relevantne signale kao što su: dodir prstiju sa usnama
+kao indikator stresa, nagib tela i ramena kao indikator otvorenosti ili defanzivnosti, izraz lica
+kao indikator emocionalnog stanja i smer pogleda kao indikator fokusa i angažovanosti.
+Kombinovanjem ovih signala sa transkripcijom govora, veliki jezički model (LLM) treba da
+generiše strukturisanu analizu koja opisuje šta sagovornik želi, misli, oseća, krije i planira,
+kao i preporuke za osobu koja vodi razgovor. Cilj je da se tokom jedne sesije prati promena
+emocionalnog stanja, nivoa energije i stresa kroz vreme.
+</p>
+
+<h2>Pregled radova na sličnu temu</h2>
+
+<div class="ref">
+<p>[1] Bazarevsky, V., Grishchenko, I., Raveendran, K., Zhu, T., Zhang, F., Grundmann, M. (2020)
+<em>BlazePose: On-device Real-time Body Pose Tracking.</em>
+arXiv:2006.10204</p>
+<p>Tema rada: Arhitektura neuronske mreže za detekciju i praćenje položaja tela u realnom
+vremenu na mobilnim uređajima. Mreža detektuje 33 ključna punkta tela sa visokom tačnošću
+i niskom latencijom, što je osnova za analizu govora tela i poza.</p>
+<p>Pristup: Model koristi dvostepenu pipeline arhitekturu — detektor osobe i regressor ključnih
+tačaka. Treniran je na skupu podataka koji sadrži anotacije poza u različitim uslovima osvetljenja
+i uglovima kamere. Postignut je kompromis između brzine (real-time na mobilnom procesoru) i
+tačnosti (PCK@0.2 metrika).</p>
+</div>
+
+<div class="ref">
+<p>[2] Ekman, P., Friesen, W. V. (1978)
+<em>Facial Action Coding System: A Technique for the Measurement of Facial Movement.</em>
+Consulting Psychologists Press, San Francisco.</p>
+<p>Tema rada: FACS sistem koji definiše 44 akcione jedinice (Action Units) lica na osnovu kojih
+se mogu opisati svi mogući izrazi lica. Ovaj sistem predstavlja osnovu za automatsko prepoznavanje
+emocija iz video signala, na kojoj se zasnivaju savremeni pristupi detekcije izraza lica.</p>
+<p>Relevantnost: Sistem koji se razvija u ovom projektu koristi klasifikatore izgrađene na
+principima FACS sistema — mapiranje geometrije 468 landmarka lica na diskretne emocionalne
+kategorije.</p>
+</div>
+
+<div class="ref">
+<p>[3] Poria, S., Cambria, E., Bajpai, R., Hussain, A. (2017)
+<em>A Review of Affective Computing: From Unimodal Analysis to Multimodal Fusion.</em>
+Information Fusion, Vol. 37, pp. 98–125.</p>
+<p>Tema rada: Pregled metoda za multimodalnu analizu afektivnih stanja kombinovanjem teksta,
+audio signala i video signala. Rad opisuje izazove sinhronizacije modaliteta, fusije podataka i
+interpretacije rezultata u kontekstu psihološke analize.</p>
+<p>Relevantnost: Projekat koji se razvija kombinuje isti skup modaliteta (video — gestovi i
+lice, audio — transkripcija govora) i suočava se sa sličnim izazovima fusije podataka iz
+različitih izvora u jedinstven psihološki profil.</p>
+</div>
+
+<h2>Skup podataka</h2>
+
+<p>
+Za ovaj projekat neće se koristiti unapred pripremljen statički skup podataka, već će podaci
+biti prikupljani u realnom vremenu iz dva izvora:
+</p>
+
+<ul>
+<li><strong>Video signal kamere</strong> — obrađuje se pomoću biblioteke MediaPipe koja detektuje
+i vraća koordinate ključnih tačaka ruku (21 po ruci), tela (33 tačke) i lica (468 tačaka) po svakom
+kadru.</li>
+<li><strong>Audio signal mikrofona</strong> — šalje se na Deepgram API koji vrši transkripciju
+govora u tekst u realnom vremenu i vraća finalne i parcijalne transkripte.</li>
+</ul>
+
+<p>
+Za treniranje klasifikacionih modela koji preslikavaju koordinate ključnih tačaka na kategorije
+gesta, poza i emocija, biće korišćeni ručno labelovani skupovi podataka koje korisnik sakuplja
+interaktivno tokom korišćenja aplikacije. Svaki skup podataka se čuva u CSV formatu i sadrži
+normalizovane koordinate ključnih tačaka i odgovarajuću oznaku klase. Normalizacija se vrši
+relativno u odnosu na referentne tačke (npr. sredina ramena za pozu, pozicija oka za lice)
+kako bi se postigla invarijantnost na poziciju i veličinu u kadru.
+</p>
+
+<h2>Odabir odgovarajućih metoda i algoritama</h2>
+
+<p>
+Za detekciju neverbalnih signala koristiće se MediaPipe Holistic pipeline koji simultano
+detektuje ruke, telo i lice. Na osnovu normalizovanih koordinata ključnih tačaka, treniraće se
+klasifikacioni modeli zasnovani na lakim neuronskim mrežama (TensorFlow Lite format) koji
+preslikavaju vektore koordinata na diskretne klase gesta, poza i emocija.
+</p>
+
+<p>
+Za vremenski stabilniju klasifikaciju koristiće se dve vrste modela: statički klasifikatori
+(KeyPointClassifier) koji rade na osnovu trenutnog vektora koordinata, i dinamički klasifikatori
+(PointHistoryClassifier) koji uzimaju u obzir istoriju kretanja ključnih tačaka kroz prozor od
+16 kadrova. Za glačanje izlaza i eliminisanje kratkotrajnih grešaka u klasifikaciji koristiće se
+eksponencijalno usrednjavanje (EMA).
+</p>
+
+<p>
+Za procenu nagiba glave i torza koristiće se geometrijski pristup zasnovan na PnP
+(Perspective-n-Point) algoritmu koji iz 2D koordinata ključnih tačaka rekonstruiše 3D rotacione
+uglove. Za psihološku interpretaciju kombinovanih signala koristiće se veliki jezički model
+(OpenAI GPT-4o) uz pažljivo dizajnirane promptove koji obezbeđuju strukturisani JSON izlaz
+sa kalibrisanim ocenama pouzdanosti.
+</p>
+
+<p>
+Dugoročno pamćenje sesija biće realizovano vektorskom bazom podataka (Weaviate) u kojoj
+će se čuvati epizodna memorija razgovora kao semantički embeddinzi. To će omogućiti praćenje
+promena psihološkog stanja kroz vreme i hibridnu pretragu (ključne reči i semantička sličnost).
+</p>
+
+<h2>Softver</h2>
+
+<p>
+Za izradu projekta koristiće se Python programski jezik sa sledećim bibliotekama i servisima:
+MediaPipe i OpenCV za računarski vid, TensorFlow/Keras za treniranje i izvršavanje klasifikacionih
+modela, FastAPI za backend API, Weaviate za vektorsku bazu podataka, Ollama za lokalno
+generisanje semantičkih embeddinga, OpenAI API (GPT-4o) za psihološku analizu, Deepgram API
+za transkripciju govora i LiveKit za WebRTC video konferenciju. Frontend će biti razvijen u
+React JavaScript biblioteci.
+</p>
+
+<h2>Plan rada</h2>
+
+<ul>
+<li>Podešavanje MediaPipe Holistic pipeline-a za simultanu detekciju ruku, tela i lica</li>
+<li>Prikupljanje i labelovanje podataka za treniranje klasifikacionih modela</li>
+<li>Treniranje KeyPointClassifier i PointHistoryClassifier modela za gestove, poze i emocije</li>
+<li>Implementacija geometrijske procene nagiba glave i torza (PnP dekompozicija)</li>
+<li>Integracija Deepgram API-ja za transkripciju govora u realnom vremenu</li>
+<li>Dizajn LLM promptova za psihološku analizu i strukturisani JSON izlaz</li>
+<li>Implementacija Weaviate vektorske baze i epizodne memorije sesija</li>
+<li>Razvoj FastAPI backend servisa i WebSocket endpoint-a za klasifikaciju</li>
+<li>Razvoj React frontend aplikacije sa LiveKit video konferencijom i analitičkim panelom</li>
+<li>Testiranje sistema, analiza rezultata i poređenje sa očekivanim psihološkim kategorijama</li>
+</ul>
+
+<h2>Tim</h2>
+
+<p></p>
+
+</body>
+</html>

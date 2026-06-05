@@ -1,0 +1,137 @@
+# --- imports ---
+import json, re
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import JsonOutputParser
+
+from config.settings import settings
+
+llm = ChatOpenAI(
+    temperature=settings.OPENAI_TEMPERATURE,
+    model=settings.OPENAI_MODEL,
+    api_key=settings.OPENAI_API_KEY
+)
+# =======================
+# 1) PROST CHAT LOOP
+# =======================
+system_prompt = SystemMessage(
+    content="You are a helpful AI Assistant. Answer the user's queries succinctly in one sentence."
+)
+chat_history = [system_prompt]  # NE koristi isto ime 'messages' kao dole
+
+# (Ako želiš odmah chat: otkomentariši ovaj blok)
+# while True:
+#     user_inp = input("\nUser: ").strip()
+#     if user_inp.lower() == "exit":
+#         break
+#     chat_history.append(HumanMessage(user_inp))
+#     resp = llm.invoke(chat_history)
+#     print("\nAI Message:", resp.content)
+#     chat_history.append(resp)
+
+# =======================
+# 2) REFLECTION / ANALIZA GOVOR + BODY
+# =======================
+
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import JsonOutputParser
+
+reflection_prompt_template = """
+You are an assistant that analyzes a person's SPEECH (what was said) and BEHAVIORAL CUES (pose/face/hands/emotion signals) to estimate:
+- likelihood of deception vs. truthfulness,
+- comfort vs. discomfort level,
+- key evidence supporting the assessment,
+- and practical next steps (questions/actions).
+
+IMPORTANT PRINCIPLES
+- You are NOT a lie detector. Provide probabilistic judgments with uncertainty and short, concrete evidence.
+- Base conclusions ONLY on observable content and cues provided. Do not stereotype or infer protected attributes.
+- Separate content-based contradictions from behavior-based stress/discomfort cues.
+- If information is missing or irrelevant, use "N/A".
+- Be extremely concise: each field should be a short, actionable sentence or a compact list.
+- Never make absolute claims (e.g., "definitely lying"). Use calibrated language.
+
+OUTPUT valid JSON EXACTLY in the following schema:
+
+{{
+  "context_tags": [
+    "topic_keyword",
+    "modality_keyword"
+  ],
+  "conversation_summary": "One-sentence summary of what the person claimed or discussed.",
+  "verbal_claims": ["claim 1", "claim 2"],
+  "content_consistency": {{
+    "contradictions": [],
+    "missing_details": [],
+    "time_sequence_issues": []
+  }},
+  "behavioral_signals": [
+    {{ "type": "face", "signal": "lip_press", "moment": "T+12s", "why_it_matters": "tension indicator" }}
+  ],
+  "alignment_of_cues": "One sentence.",
+  "risk_scores": {{
+    "deception_likelihood": 0.0,
+    "comfort_level": 0.0,
+    "confidence_in_assessment": 0.0
+  }},
+  "rationale": "One sentence.",
+  "red_flags": [],
+  "green_flags": [],
+  "recommended_followups": [],
+  "what_worked": "One sentence.",
+  "what_to_avoid": "One sentence."
+}}
+
+Now analyze the prior interaction and produce the JSON only. No extra text.
+
+Here is the prior conversation and behavioral snapshot:
+
+{conversation}
+"""
+
+reflection_prompt = ChatPromptTemplate.from_template(reflection_prompt_template)
+parser = JsonOutputParser()
+reflect_chain = reflection_prompt | llm | parser
+
+
+def format_conversation(msgs):
+    """
+    Očekuje listu dict-ova sa ključevima:
+      - speaker: "Osoba" ili "Istraživač"
+      - speech: string (šta je rečeno)
+      - body_language: string (ponašanje tela u tom trenutku)
+    """
+    parts = []
+    for m in msgs:
+        speaker = m.get("speaker", "UNKNOWN").upper()
+        speech = m.get("speech", "")
+        body = m.get("body_language", "N/A")
+        parts.append(f"{speaker}:\nGovor: {speech}\nPonašanje tela: {body}\n")
+    return "\n---\n".join(parts)
+
+def analyze_interaction(msgs):
+    convo = format_conversation(msgs)
+    # primarni pokušaj: striktni JSON
+    try:
+        return reflect_chain.invoke({"conversation": convo})
+    except Exception as e:
+        # fallback: ako parser padne, pokušaj izvući JSON iz raw teksta
+        raw = (reflection_prompt | llm).invoke({"conversation": convo}).content
+        m = re.search(r"\{.*\}", raw, flags=re.S)
+        if m:
+            try:
+                return json.loads(m.group(0))
+            except json.JSONDecodeError:
+                pass
+        return {"conversation_summary": "Non-JSON output", "error": str(e), "raw": raw}
+
+# ============ DEMO =============
+if __name__ == "__main__":
+    behavior_msgs = [
+        {"speaker": "Osoba", "speech": "Nisam ja to uradio.", "body_language": "gleda u pod, ruke prekrštene"},
+        {"speaker": "Istraživač", "speech": "Da li ste sigurni?", "body_language": "neutralno"},
+        {"speaker": "Osoba", "speech": "Pa, koliko se sećam... da, siguran sam.", "body_language": "nemiran pokret noge"}
+    ]
+    result = analyze_interaction(behavior_msgs)
+    print(json.dumps(result, ensure_ascii=False, indent=2))

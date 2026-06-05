@@ -1,0 +1,29 @@
+fastapi
+uvicorn[standard]
+python-dotenv
+
+# AUTH
+sqlalchemy
+psycopg2-binary
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt
+python-multipart
+pydantic
+pydantic[email]
+pydantic-settings
+
+# LIVEKIT
+livekit-api
+websockets
+
+# AI / NLP
+tensorflow
+numpy
+langchain
+langchain-core
+langchain-openai
+openai
+
+# WEAVIATE
+weaviate-client

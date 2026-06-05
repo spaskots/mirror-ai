@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+*.egg
+*.log
+*.sqlite3
+
+# Virtualenv
+.venv/
+env/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# MyPy / Pyright / Type Checking
+.mypy_cache/
+.pytype/
+.dmypy.json
+dmypy.json
+
+# Byte-compiled / cache
+.cache/
+.python-version
+
+# FastAPI static / uploads
+media/
+staticfiles/
+uploads/
+tmp/
+
+# VSCode
+.vscode/
+.settings/
+
+# Environment / Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Docker
+docker-compose.override.yml
+**/.dockerignore
+*.pid
+
+# Node (ako koristiš front u istom repo-u)
+node_modules/
+dist/
+build/
+
+# PyCharm / JetBrains
+.idea/

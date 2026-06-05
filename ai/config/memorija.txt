@@ -1,0 +1,291 @@
+# -*- coding: utf-8 -*-
+"""
+Demo: Weaviate episodic memory (2 umetanja + recall + system prompt)
+- Spaja tvoj Weaviate kod i "reflection" lanac u jednu skriptu
+- Dva veštačka razgovora -> dva upisa -> recall -> system prompt
+"""
+
+import json
+import re
+import time
+import weaviate
+from weaviate.classes.config import Property, DataType, Configure
+
+# ==== LLM / LangChain ====
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import JsonOutputParser
+
+# -- PODESI SVOJE KREDENCIJALE (ili koristi već postojeći settings modul) --
+from config.settings import settings
+
+llm = ChatOpenAI(
+    temperature=settings.OPENAI_TEMPERATURE,
+    model=settings.OPENAI_MODEL,
+    api_key=settings.OPENAI_API_KEY
+)
+
+# ============ REFLECTION LANAЦ ============
+reflection_prompt_template = """
+You are an assistant that analyzes a person's SPEECH (what was said) and BEHAVIORAL CUES (pose/face/hands/emotion signals) to estimate:
+- likelihood of deception vs. truthfulness,
+- comfort vs. discomfort level,
+- key evidence supporting the assessment,
+- and practical next steps (questions/actions).
+
+IMPORTANT PRINCIPLES
+- You are NOT a lie detector. Provide probabilistic judgments with uncertainty and short, concrete evidence.
+- Base conclusions ONLY on observable content and cues provided. Do not stereotype or infer protected attributes.
+- Separate content-based contradictions from behavior-based stress/discomfort cues.
+- If information is missing or irrelevant, use "N/A".
+- Be extremely concise: each field should be a short, actionable sentence or a compact list.
+- Never make absolute claims (e.g., "definitely lying"). Use calibrated language.
+
+OUTPUT valid JSON EXACTLY in the following schema:
+
+{{
+  "context_tags": [
+    "topic_keyword",
+    "modality_keyword"
+  ],
+  "conversation_summary": "One-sentence summary of what the person claimed or discussed.",
+  "verbal_claims": ["claim 1", "claim 2"],
+  "content_consistency": {{
+    "contradictions": [],
+    "missing_details": [],
+    "time_sequence_issues": []
+  }},
+  "behavioral_signals": [
+    {{ "type": "face", "signal": "lip_press", "moment": "T+12s", "why_it_matters": "tension indicator" }}
+  ],
+  "alignment_of_cues": "One sentence.",
+  "risk_scores": {{
+    "deception_likelihood": 0.0,
+    "comfort_level": 0.0,
+    "confidence_in_assessment": 0.0
+  }},
+  "rationale": "One sentence.",
+  "red_flags": [],
+  "green_flags": [],
+  "recommended_followups": [],
+  "what_worked": "One sentence.",
+  "what_to_avoid": "One sentence."
+}}
+
+Now analyze the prior interaction and produce the JSON only. No extra text.
+
+Here is the prior conversation and behavioral snapshot:
+
+{conversation}
+"""
+reflection_prompt = ChatPromptTemplate.from_template(reflection_prompt_template)
+parser = JsonOutputParser()
+reflect_chain = reflection_prompt | llm | parser
+
+
+def format_conversation(msgs):
+    """
+    Očekuje listu dict-ova sa ključevima:
+      - speaker: "Osoba" ili "Istraživač"
+      - speech: string
+      - body_language: string
+    """
+    parts = []
+    for m in msgs:
+        speaker = m.get("speaker", "UNKNOWN").upper()
+        speech = m.get("speech", "")
+        body = m.get("body_language", "N/A")
+        parts.append(f"{speaker}:\nGovor: {speech}\nPonašanje tela: {body}\n")
+    return "\n---\n".join(parts)
+
+
+def analyze_interaction(msgs):
+    convo = format_conversation(msgs)
+    try:
+        return reflect_chain.invoke({"conversation": convo})
+    except Exception as e:
+        raw = (reflection_prompt | llm).invoke({"conversation": convo}).content
+        m = re.search(r"\{.*\}", raw, flags=re.S)
+        if m:
+            try:
+                return json.loads(m.group(0))
+            except json.JSONDecodeError:
+                pass
+        return {"conversation_summary": "Non-JSON output", "error": str(e), "raw": raw}
+
+
+# ============ WEAVIATE INIT ============
+
+vdb_client = weaviate.connect_to_local()
+print("Connected to Weaviate:", vdb_client.is_ready())
+from weaviate.exceptions import UnexpectedStatusCodeError
+
+def ensure_collection():
+    name = "episodic_memory"
+    existing = vdb_client.collections.list_all()  # npr. ["col1", "episodic_memory", ...]
+
+    # radi i kad vrati listu stringova i kad (kod drugih verzija) vrati objekte
+    if any(isinstance(x, str) for x in existing):
+        if name in existing:
+            return vdb_client.collections.get(name)
+    else:
+        if name in [c.name for c in existing]:
+            return vdb_client.collections.get(name)
+
+    try:
+        col = vdb_client.collections.create(
+            name=name,
+            description="Collection containing historical chat interactions and takeaways.",
+            # ako želiš da ukloniš DeprecationWarning, promeni 'vectorizer_config' u 'vector_config'
+            vectorizer_config=[
+                Configure.NamedVectors.text2vec_ollama(
+                    name="title_vector",
+                    source_properties=["title"],
+                    api_endpoint="http://host.docker.internal:11434",
+                    model="nomic-embed-text",
+                )
+            ],
+            properties=[
+                Property(name="title", data_type=DataType.TEXT),
+                Property(name="conversation", data_type=DataType.TEXT),
+                Property(name="context_tags", data_type=DataType.TEXT_ARRAY),
+                Property(name="conversation_summary", data_type=DataType.TEXT),
+                Property(name="what_worked", data_type=DataType.TEXT),
+                Property(name="what_to_avoid", data_type=DataType.TEXT),
+            ],
+        )
+        return col
+    except UnexpectedStatusCodeError as e:
+        if "already exists" in str(e).lower():
+            return vdb_client.collections.get(name)
+        raise
+
+
+ensure_collection()
+episodic_memory = vdb_client.collections.get("episodic_memory")
+
+
+# ============ MEMORIJE: UPIS + RECALL ============
+
+def add_episodic_memory(messages, session_id="demo-session-1"):
+    conversation = format_conversation(messages)
+    reflection = analyze_interaction(messages)
+
+    payload = {
+        "conversation": conversation,
+        "context_tags": reflection.get("context_tags", []),
+        "conversation_summary": reflection.get("conversation_summary", ""),
+        "what_worked": reflection.get("what_worked", ""),
+        "what_to_avoid": reflection.get("what_to_avoid", ""),
+        "timestamp": time.time(),
+        "session_id": session_id,
+    }
+    episodic_memory.data.insert(payload)
+    print("✅ Saved memory with summary:", payload["conversation_summary"][:120])
+
+
+def episodic_recall(query, limit=2):
+    # Hybrid (BM25 + vektor nad conversation_summary)
+    res = episodic_memory.query.hybrid(
+        query=query,
+        alpha=0.5,
+        limit=limit,
+        target_vector="title_vector"  # obavezno, jer koristimo named vector
+    )
+    return res
+
+
+
+# ============ EPISODIC SYSTEM PROMPT BUILDER ============
+
+conversations_cache = []
+what_worked_cache = set()
+what_to_avoid_cache = set()
+
+def episodic_system_prompt(query):
+    mem = episodic_recall(query, limit=3)
+
+    if not mem.objects:
+        return SystemMessage(content="You are a helpful AI Assistant. No episodic memories found yet.")
+
+    top = mem.objects[0].properties
+    current_conversation = top.get("conversation", "")
+
+    # Upari cache (bez duplikata)
+    if current_conversation and current_conversation not in conversations_cache:
+        conversations_cache.append(current_conversation)
+
+    # saberi 'what_worked' / 'what_to_avoid' iz svih pogodaka
+    for obj in mem.objects:
+        p = obj.properties
+        if p.get("what_worked"):
+            for x in p["what_worked"].split(". "):
+                if x.strip():
+                    what_worked_cache.add(x.strip())
+        if p.get("what_to_avoid"):
+            for x in p["what_to_avoid"].split(". "):
+                if x.strip():
+                    what_to_avoid_cache.add(x.strip())
+
+    # prethodne (max 3), bez aktuelne
+    previous_convos = [c for c in conversations_cache[-4:] if c != current_conversation][-3:]
+
+    episodic_prompt = f"""You are a helpful AI Assistant. Answer the user's questions succinctly.
+You recall similar conversations with the user:
+
+Current Conversation Match:
+{current_conversation}
+
+Previous Conversations (up to 3):
+{' | '.join(previous_convos) if previous_convos else 'N/A'}
+
+What has worked well:
+{' '.join(sorted(what_worked_cache)) or 'N/A'}
+
+What to avoid:
+{' '.join(sorted(what_to_avoid_cache)) or 'N/A'}
+"""
+    return SystemMessage(content=episodic_prompt)
+
+
+# ============ DEMO: DVA PUTA ULAZ + RECALL ============
+
+if __name__ == "__main__":
+    try:
+        # 1) PRVA veštačka konverzacija -> upis
+        convo_a = [
+            {"speaker": "Osoba", "speech": "Nisam ja to uradio.", "body_language": "gleda u pod, ruke prekrštene"},
+            {"speaker": "Istraživač", "speech": "Da li ste sigurni?", "body_language": "neutralno"},
+            {"speaker": "Osoba", "speech": "Pa, koliko se sećam... da, siguran sam.", "body_language": "nemiran pokret noge"},
+        ]
+        add_episodic_memory(convo_a, session_id="demo-session-1")
+
+        # 2) Druga veštačka konverzacija -> upis
+        convo_b = [
+            {"speaker": "Osoba", "speech": "Zovem se Uroš, ali prijatelji me zovu Spasko.", "body_language": "opušteno držanje, stalni kontakt očima"},
+            {"speaker": "Istraživač", "speech": "Kako želiš da te oslovljavam?", "body_language": "neutralno"},
+            {"speaker": "Osoba", "speech": "Spasko je okej.", "body_language": "blag osmeh"},
+        ]
+        add_episodic_memory(convo_b, session_id="demo-session-1")
+
+        # 3) Prvi recall – upit po temi imena
+        q1 = "Talking about my name / kako da te oslovljavam"
+        mem1 = episodic_recall(q1, limit=2)
+        print("\n== Recall #1 (query: {}) ==".format(q1))
+        for i, obj in enumerate(mem1.objects or []):
+            print(f"[{i}] summary:", obj.properties.get("conversation_summary", "")[:140])
+
+        # 4) Generiši episodic system prompt
+        sys_msg = episodic_system_prompt(q1)
+        print("\n== Episodic System Prompt ==\n")
+        print(sys_msg.content)
+
+        # 5) Kratak chat sa system prompt-om
+        chat = [sys_msg, HumanMessage(content="Kako da te oslovljavam ubuduće?")]
+        resp = llm.invoke(chat)
+        print("\n== LLM Answer with episodic context ==\n", resp.content)
+
+    finally:
+        vdb_client.close()
+

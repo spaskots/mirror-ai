@@ -1,0 +1,35 @@
+{
+  "session_id": "test-session-002",
+  "turns": [
+    {
+      "speaker": "HOST",
+      "speech": "Alright, tell me briefly how you've been feeling at work lately.",
+      "body_language": "{}"
+    },
+    {
+      "speaker": "GUEST",
+      "speech": "Lately I've been overwhelmed at work. The deadlines are unrealistic and the team has been reduced.",
+      "body_language": "{\"face\":[{\"label\":\"slight-frown\",\"start\":1000,\"end\":2500}],\"pose\":[{\"label\":\"slump-shoulders\",\"start\":1000,\"end\":2500}],\"gaze\":[{\"label\":\"down\",\"start\":1200,\"end\":2500}]}"
+    },
+    {
+      "speaker": "HOST",
+      "speech": "That sounds frustrating. Is anyone helping you with the tasks?",
+      "body_language": "{}"
+    },
+    {
+      "speaker": "GUEST",
+      "speech": "Not really. I handle most of it myself because I don’t want us to fall behind.",
+      "body_language": "{\"face\":[{\"label\":\"tired\",\"start\":6800,\"end\":9000}],\"pose\":[{\"label\":\"lean-forward\",\"start\":6800,\"end\":9000}],\"leftHand\":[{\"label\":\"fidget\",\"start\":7000,\"end\":8800}],\"gaze\":[{\"label\":\"away\",\"start\":7000,\"end\":8200}]}"
+    },
+    {
+      "speaker": "HOST",
+      "speech": "Does your manager know how much you've taken on?",
+      "body_language": "{}"
+    },
+    {
+      "speaker": "GUEST",
+      "speech": "I don’t think he really sees it. He only looks at results.",
+      "body_language": "{\"face\":[{\"label\":\"brief-smile\",\"start\":12900,\"end\":14000}],\"pose\":[{\"label\":\"lean-back\",\"start\":12900,\"end\":16500}],\"gaze\":[{\"label\":\"to-interviewer\",\"start\":15000,\"end\":16500}]}"
+    }
+  ]
+}

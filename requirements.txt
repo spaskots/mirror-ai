@@ -1,0 +1,15 @@
+mediapipe
+opencv-python
+tensorflow
+scikit-learn
+matplotlib
+pandas
+seaborn
+
+pydantic 
+pydantic-settings
+langchain
+langchain-core
+langchain-openai
+openai
+weaviate-client

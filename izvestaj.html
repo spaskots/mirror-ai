@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8">
+  <title>Mirror App — Tehnički izveštaj</title>
+  <style>
+    @page { size: A4; margin: 2.5cm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12pt;
+      line-height: 1.6;
+      color: #111;
+      max-width: 21cm;
+      margin: 0 auto;
+      padding: 2.5cm;
+    }
+    h1 {
+      font-size: 18pt;
+      text-align: center;
+      margin-bottom: 0.3cm;
+      letter-spacing: 0.5px;
+    }
+    .subtitle {
+      text-align: center;
+      font-size: 10pt;
+      color: #555;
+      margin-bottom: 1cm;
+    }
+    h2 {
+      font-size: 13pt;
+      margin-top: 0.8cm;
+      margin-bottom: 0.3cm;
+      border-bottom: 1px solid #ccc;
+      padding-bottom: 2px;
+    }
+    h3 {
+      font-size: 12pt;
+      margin-top: 0.5cm;
+      margin-bottom: 0.2cm;
+      font-style: italic;
+    }
+    p {
+      margin-bottom: 0.3cm;
+      text-align: justify;
+    }
+    ul {
+      margin-left: 1.2cm;
+      margin-bottom: 0.3cm;
+    }
+    li { margin-bottom: 0.1cm; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.4cm 0;
+      font-size: 11pt;
+    }
+    th {
+      background-color: #e8e8e8;
+      border: 1px solid #bbb;
+      padding: 5px 8px;
+      text-align: left;
+    }
+    td {
+      border: 1px solid #bbb;
+      padding: 5px 8px;
+    }
+    pre {
+      font-family: "Courier New", monospace;
+      font-size: 9.5pt;
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      padding: 0.4cm;
+      margin: 0.4cm 0;
+      white-space: pre;
+      line-height: 1.5;
+    }
+    .section-number {
+      font-weight: bold;
+    }
+    @media print {
+      body { padding: 0; }
+      pre { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Mirror App — Tehnički izveštaj</h1>
+  <div class="subtitle">Sistem za analizu ponašanja u video komunikaciji uz primenu veštačke inteligencije</div>
+
+  <h2>1. Svrha aplikacije</h2>
+  <p>
+    Mirror App je sistem za video komunikaciju sa integrisanom veštačkom inteligencijom koji u realnom
+    vremenu analizira verbalno i neverbalno ponašanje učesnika razgovora. Cilj aplikacije je da pruži
+    psihološke uvide o sagovorniku — emocionalnom stanju, nivou energije, stresu i otvorenosti za
+    komunikaciju — tokom ili nakon video poziva.
+  </p>
+  <p>
+    Ime "Mirror" (ogledalo) reflektuje osnovnu ideju: sistem vraća korisniku sliku o tome kako se
+    sagovornik ponaša i šta to može da znači. Primarna primena je u intervjuima, poslovnim razgovorima
+    i terapeutskim sesijama gde je razumevanje neverbalnih signala od posebnog značaja.
+  </p>
+
+  <h2>2. Arhitektura sistema</h2>
+  <p>Sistem se sastoji od četiri međusobno povezane komponente:</p>
+
+  <h3>2.1 Modul za prepoznavanje gesta (lokalni desktop)</h3>
+  <p>
+    Ova komponenta koristi biblioteku <strong>MediaPipe</strong> i <strong>OpenCV</strong> za analizu
+    video signala sa kamere u realnom vremenu i detektuje tri kategorije signala:
+  </p>
+  <ul>
+    <li><strong>Ruke</strong> — prepoznaje statičke gestove (npr. peace znak, ok) i dinamičke pokrete
+    prstiju; detektuje i dodir prstiju sa usnama kao indikator stresa ili nelagode.</li>
+    <li><strong>Telo (poza)</strong> — analizira 33 telesna ključna punkta, detektuje nagib torza i
+    položaj ramena pomoću geometrijske PnP (Perspective-n-Point) dekompozicije.</li>
+    <li><strong>Lice</strong> — analizira 468 tačaka lica, procenjuje emocionalne izraze i računa
+    smer pogleda (gore/dole/levo/desno/pravo) kroz 3D rotacionu analizu.</li>
+  </ul>
+  <p>
+    Svi signali se klasifikuju pomoću unapred istreniranih neuronskih mreža u formatu TensorFlow Lite.
+    Sistem radi na ~30 FPS i koristi eksponencijalno glačanje (EMA) da bi se smanjile nagle promene
+    u klasifikaciji.
+  </p>
+
+  <h3>2.2 Web backend</h3>
+  <p>
+    <strong>FastAPI</strong> server koji prima podatke sa frontenda, vrši klasifikaciju u realnom
+    vremenu i upravlja psihološkom analizom sesije:
+  </p>
+  <table>
+    <tr><th>Endpoint</th><th>Funkcija</th></tr>
+    <tr><td>WebSocket <code>/ws/classify</code></td><td>Prima vektore tela, vraća klasifikaciju</td></tr>
+    <tr><td>POST <code>/token</code></td><td>Izdaje JWT token za pristup video sobi</td></tr>
+    <tr><td>POST <code>/memory/ingest</code></td><td>Čuva deo razgovora i neverbalne signale</td></tr>
+    <tr><td>POST <code>/memory/analyze</code></td><td>Vraća psihološku analizu sesije</td></tr>
+  </table>
+
+  <h3>2.3 AI modul</h3>
+  <p>
+    Koristi <strong>GPT-4o</strong> (OpenAI) za psihološku refleksiju razgovora. Na osnovu transkripata
+    govora i telesnih signala, LLM generiše strukturisanu analizu:
+  </p>
+  <ul>
+    <li>šta sagovornik <strong>želi</strong> (wants)</li>
+    <li>šta <strong>misli</strong> (thinks)</li>
+    <li>šta <strong>oseća</strong> (feels)</li>
+    <li>šta <strong>krije</strong> (hides)</li>
+    <li>šta <strong>planira</strong> (plans)</li>
+    <li>preporučeni sledeći koraci za osobu koja vodi razgovor</li>
+  </ul>
+  <p>
+    Svi uvidi se čuvaju u <strong>Weaviate</strong> vektorskoj bazi podataka kao "epizodna memorija".
+    Sistem prati promene kroz više sesija i detektuje trendove (porast stresa, pad energije i sl.).
+    Embeddinzi se generišu lokalno pomoću <strong>Ollama</strong> servisa sa modelom
+    <em>nomic-embed-text</em>, bez slanja podataka na eksterne servere.
+  </p>
+
+  <h3>2.4 Frontend</h3>
+  <p>
+    <strong>React</strong> aplikacija koja integriše sve komponente u jedinstven korisnički interfejs:
+  </p>
+  <ul>
+    <li><strong>LiveKit</strong> — WebRTC video konferencija sa više učesnika u realnom vremenu</li>
+    <li><strong>Deepgram</strong> — live transkripcija govora (podržava srpski jezik)</li>
+    <li><strong>Analitički panel</strong> — bočni panel koji prikazuje trenutno emocionalno stanje,
+    trendove energije/stresa/otvorenosti i psihološke uvide tokom poziva</li>
+  </ul>
+
+  <h2>3. Tok podataka</h2>
+<pre>
+Kamera / Mikrofon
+      │
+      ├── Video ──► LiveKit ──────────────────────► Prikaz video poziva
+      │
+      ├── Audio ──► Deepgram ──────────────────────► Transkript govora (tekst)
+      │                                                        │
+      └── Video ──► MediaPipe ──► gestovi, poza, lice          │
+                                          │                    │
+                                          ▼                    ▼
+                              Backend: klasifikacija + EMA glačanje
+                                                │
+                                                ▼
+                                    GPT-4o analiza (svakih ~30s)
+                                                │
+                              ┌─────────────────┴──────────────────┐
+                              ▼                                     ▼
+                    Weaviate (čuvanje)                  Prikaz uvida korisniku
+</pre>
+
+  <h2>4. Ključne tehničke karakteristike</h2>
+  <ul>
+    <li><strong>Multimodalna analiza</strong> — simultana obrada ruku, tela, lica i govora u jednom toku</li>
+    <li><strong>Epizodna memorija</strong> — prethodni razgovori čuvaju se kao vektorski embeddinzi,
+    što omogućava semantičku pretragu i praćenje emocionalnih promena kroz vreme</li>
+    <li><strong>EMA glačanje</strong> — eksponencijalno usrednjavanje sprečava nagle skokove u
+    klasifikaciji i daje stabilniji prikaz stanja</li>
+    <li><strong>Kalibrisani izlaz</strong> — LLM model koristi probabilistički jezik i daje procenu
+    pouzdanosti (0.30–0.90) da bi se izbeglo preterano samopouzdanje u zaključcima</li>
+    <li><strong>Autentifikacija</strong> — JWT tokeni štite pristup video sobama i svim API rutama</li>
+    <li><strong>Lokalni embeddinzi</strong> — vektorizacija teksta se vrši lokalno (Ollama), bez
+    slanja osetljivih razgovora trećim stranama</li>
+  </ul>
+
+  <h2>5. Tehnološki stek</h2>
+  <table>
+    <tr><th>Oblast</th><th>Tehnologije</th></tr>
+    <tr><td>Detekcija gesta i poza</td><td>MediaPipe, OpenCV, TensorFlow Lite</td></tr>
+    <tr><td>Backend API</td><td>Python, FastAPI, Pydantic</td></tr>
+    <tr><td>Veliki jezički model</td><td>OpenAI GPT-4o</td></tr>
+    <tr><td>Lokalni embeddinzi</td><td>Ollama + nomic-embed-text</td></tr>
+    <tr><td>Vektorska baza podataka</td><td>Weaviate 1.27</td></tr>
+    <tr><td>Transkripcija govora</td><td>Deepgram API</td></tr>
+    <tr><td>Video konferencija</td><td>LiveKit (WebRTC)</td></tr>
+    <tr><td>Frontend</td><td>React 19, styled-components</td></tr>
+    <tr><td>Infrastruktura</td><td>Docker Compose</td></tr>
+  </table>
+
+  <h2>6. Zaključak</h2>
+  <p>
+    Mirror App predstavlja kombinaciju računarskog vida, obrade prirodnog jezika i psihološke analize
+    objedinjenih u jedinstven sistem za dublje razumevanje ljudske komunikacije. Arhitektura je
+    modularna — svaka komponenta može da se koristi samostalno ili u sklopu celog sistema — što
+    omogućava lako proširenje i prilagođavanje različitim scenarijima primene.
+  </p>
+  <p>
+    Sistem je posebno primenjiv u oblastima kao što su selekcija kadrova, poslovne i terapeutske
+    konsultacije, kao i istraživanja neverbalne komunikacije.
+  </p>
+
+</body>
+</html>

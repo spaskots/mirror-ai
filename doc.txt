@@ -1,0 +1,15 @@
+pip install ipykernel
+python -m ipykernel install --user --name=mirror_app_venv --display-name "mirror_app_venv"
+
+
+cd C:\Users\Lenovo\Downloads\mirror-app && .\venv\Scripts\Activate && cd gesture-recognition-mediapipe
+
+
+
+
+#SMECE
+cd C:\Users\Lenovo\Downloads\mirror-app\   && cd gesture-recognition-mediapipe\model
+conda create -n py310 python=3.10
+conda activate py310
+conda env remove -n tfjs --yes
+tensorflowjs_converter --input_format=keras keypoint_classifier.h5 web_model/

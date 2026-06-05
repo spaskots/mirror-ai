@@ -1,0 +1,8 @@
+from model.keypoint_classifier.keypoint_classifier import KeyPointClassifier
+from model.point_history_classifier.point_history_classifier import PointHistoryClassifier
+
+from model.pose_keypoint_classifier.keypoint_classifier import PoseKeyPointClassifier
+from model.pose_point_history_classifier.point_history_classifier import PosePointHistoryClassifier
+
+from model.face_keypoint_classifier.keypoint_classifier import FaceKeyPointClassifier
+from model.face_point_history_classifier.point_history_classifier import FacePointHistoryClassifier

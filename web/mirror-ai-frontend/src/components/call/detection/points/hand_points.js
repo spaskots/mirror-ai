@@ -1,0 +1,1 @@
+export const HAND_ALLOWED = Array.from({ length: 21 }, (_, i) => i);
